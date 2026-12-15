@@ -46,12 +46,24 @@ def add_line(description, amount, lines=None):
     return lines
 
 
+# AI-assisted (ChatGPT), checked by me.
+# Iterate through every invoice line, starting with the first.
+# Calculate the discount using the complete subtotal.
+# Apply GST after deducting the discount.
+# Return the subtotal, discount, GST, and final total.
 def invoice_total(lines):
-    """Return subtotal, discount, GST and total for a list of invoice lines."""
     subtotal = 0
-    for i in range(1, len(lines)):
-        subtotal += lines[i]["amount"]
+
+    for line in lines:
+        subtotal += line["amount"]
+
     discount = subtotal * discount_percent(subtotal) // 100
     taxable = subtotal - discount
     gst = taxable * GST_PERCENT // 100
-    return {"subtotal": subtotal, "discount": discount, "gst": gst, "total": taxable + gst}
+
+    return {
+        "subtotal": subtotal,
+        "discount": discount,
+        "gst": gst,
+        "total": taxable + gst
+    }
