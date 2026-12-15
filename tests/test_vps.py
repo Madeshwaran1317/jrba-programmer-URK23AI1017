@@ -1,7 +1,10 @@
+import json
+
 import pytest
 
 import algorithms
 import models
+import vps
 
 
 # AI-assisted (Copilot); verify the cases against the PDF before submission.
@@ -170,3 +173,110 @@ def test_parcel_dictionary_and_representation():
         "charge": 100,
     }
     assert repr(parcel) == "StandardParcel('VPS1001', 'Madurai', 2.5 kg, BOOKED)"
+
+
+# AI-assisted (Copilot), checked against the Task 3 PDF data and expected outputs.
+def test_load_bookings_sample_counts_and_rejected_line_numbers():
+    hub, rejected = vps.load_bookings("data/bookings.csv")
+
+    assert len(hub) == 11
+    assert [row["line"] for row in rejected] == [5, 9, 10, 12, 13, 18, 20]
+    assert hub.find("VPS1003").sender == "Arul Pharma"
+
+
+def test_load_bookings_preserves_physical_lines_and_trims_values(tmp_path):
+    bookings_file = tmp_path / "bookings.csv"
+    bookings_file.write_text(
+        "parcel_id,sender,destination,weight_kg,service\n"
+        "VPS1001,  Sender  , Town ,1, STANDARD\n"
+        "\n"
+        "VPS1002,Other,Town,,standard\n"
+        "VPS1003,Other,Town,1,unknown\n"
+        "VPS1001,Other,Town,1,express\n"
+        "VPS1004,Other,Town\n",
+        encoding="utf-8",
+    )
+
+    hub, rejected = vps.load_bookings(bookings_file)
+
+    assert len(hub) == 1
+    assert hub.find("VPS1001").sender == "Sender"
+    assert [row["line"] for row in rejected] == [4, 5, 6, 7]
+    assert "weight_kg" in rejected[0]["reason"]
+    assert rejected[1]["reason"] == "Unknown service: unknown"
+    assert rejected[2]["reason"] == "Duplicate parcel id: VPS1001"
+
+
+def test_summary_command_prints_exact_four_lines(capsys):
+    assert vps.main(["summary", "data/bookings.csv"]) == 0
+    assert capsys.readouterr().out == (
+        "Valid bookings: 11\n"
+        "Rejected rows: 7\n"
+        "Total charge: Rs 2085\n"
+        "By service: express=4, fragile=3, standard=4\n"
+    )
+
+
+def test_export_command_creates_directory_and_expected_json(tmp_path, capsys):
+    output_file = tmp_path / "reports" / "report.json"
+
+    assert vps.main([
+        "export", "data/bookings.csv", str(output_file)
+    ]) == 0
+    assert capsys.readouterr().out == "Wrote {} (11 parcels)\n".format(output_file)
+
+    report = json.loads(output_file.read_text(encoding="utf-8"))
+    assert list(report) == ["valid_count", "rejected", "total_charge", "parcels"]
+    assert report["valid_count"] == 11
+    assert [row["line"] for row in report["rejected"]] == [5, 9, 10, 12, 13, 18, 20]
+    assert report["total_charge"] == 2085
+    assert report["parcels"][0] == {
+        "parcel_id": "VPS1001",
+        "sender": "Sri Ganesh Stores",
+        "destination": "Madurai",
+        "service": "standard",
+        "weight_kg": 2.5,
+        "charge": 100,
+    }
+
+
+def test_route_command_found_and_no_route(capsys):
+    assert vps.main(["route", "Tiruchirappalli", "Madurai"]) == 0
+    assert capsys.readouterr().out == (
+        "Tiruchirappalli -> Dindigul -> Madurai (165 km)\n"
+    )
+
+    assert vps.main(["route", "Tiruchirappalli", "Rameswaram"]) == 0
+    assert capsys.readouterr().out == (
+        "No route from Tiruchirappalli to Rameswaram\n"
+    )
+
+
+def test_route_command_accepts_custom_roads_file(tmp_path, capsys):
+    roads_file = tmp_path / "roads.csv"
+    roads_file.write_text(
+        "from,to,km\nTown A,Town B,7\n",
+        encoding="utf-8",
+    )
+
+    assert vps.main([
+        "route", "Town A", "Town B", "--roads", str(roads_file)
+    ]) == 0
+    assert capsys.readouterr().out == "Town A -> Town B (7 km)\n"
+
+
+def test_missing_file_and_unknown_town_errors_go_to_stderr(capsys):
+    assert vps.main(["summary", "missing.csv"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "Error: file not found: missing.csv\n"
+
+    assert vps.main(["route", "Trichy", "Madurai"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "Error: Unknown town: Trichy\n"
+
+
+def test_main_returns_argparse_error_code_without_raising(capsys):
+    assert vps.main(["unknown-command"]) == 2
+    assert "usage:" in capsys.readouterr().err
