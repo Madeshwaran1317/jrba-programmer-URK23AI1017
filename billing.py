@@ -33,8 +33,15 @@ def discount_percent(monthly_amount):
     return 0
 
 
-def add_line(description, amount, lines=[]):
-    """Add one invoice line to lines and return lines. With no lines given, start a new list."""
+# AI-assisted (ChatGPT), checked by me.
+# Use None as the default instead of a shared mutable list.
+# Create a new list whenever the caller does not provide one.
+# Preserve an existing list when one is explicitly provided.
+# Append the invoice item and return the updated list.
+def add_line(description, amount, lines=None):
+    if lines is None:
+        lines = []
+
     lines.append({"description": description, "amount": amount})
     return lines
 

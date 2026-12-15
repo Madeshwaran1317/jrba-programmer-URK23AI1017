@@ -303,3 +303,15 @@ def test_discount_percent_includes_threshold_amounts():
     assert billing.discount_percent(5000) == 5
     assert billing.discount_percent(19999) == 5
     assert billing.discount_percent(20000) == 10
+
+# AI-assisted (ChatGPT), checked by me.
+def test_add_line_creates_fresh_list_by_default():
+    first = billing.add_line("Parcel VPS1001", 100)
+    second = billing.add_line("Parcel VPS1002", 90)
+
+    assert first == [
+        {"description": "Parcel VPS1001", "amount": 100}
+    ]
+    assert second == [
+        {"description": "Parcel VPS1002", "amount": 90}
+    ]
