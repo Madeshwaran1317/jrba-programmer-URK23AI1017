@@ -5,7 +5,7 @@ import pytest
 import algorithms
 import models
 import vps
-
+import billing
 
 # AI-assisted (Copilot); verify the cases against the PDF before submission.
 def test_binary_search_finds_and_misses_items():
@@ -280,3 +280,9 @@ def test_missing_file_and_unknown_town_errors_go_to_stderr(capsys):
 def test_main_returns_argparse_error_code_without_raising(capsys):
     assert vps.main(["unknown-command"]) == 2
     assert "usage:" in capsys.readouterr().err
+
+# AI-assisted (ChatGPT), checked by me.
+def test_round_up_kg_edge_cases():
+    assert billing.round_up_kg(2.3) == 3
+    assert billing.round_up_kg(0.2) == 1
+    assert billing.round_up_kg(4.0) == 4
